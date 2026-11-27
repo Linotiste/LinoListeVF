@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liste de Noël — LinoLand</title>
+    <!-- Tailwind CSS pour la mise en page -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Polices : Press Start 2P & VT323 (Typographie bitmap rétro PS1) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            background-color: #0b1020;
+            font-family: 'Press Start 2P', monospace;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        #snow-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            image-rendering: pixelated;
+        }
+
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.14) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 25;
+        }
+
+        .wishlist-backdrop {
+            min-height: 100vh;
+            background: radial-gradient(circle at top, rgba(24, 32, 56, 0.96) 0%, rgba(10, 14, 26, 0.98) 75%, #060810 100%);
+            position: relative;
+            z-index: 5;
+        }
+
+        .retro-btn {
+            background: #2b3a8c;
+            border: 3px solid #f4f4f8;
+            box-shadow: 0 4px 0 #000000;
+            color: #ffffff;
+            text-shadow: 2px 2px 0 #000000;
+            font-family: 'Press Start 2P', monospace;
+            cursor: pointer;
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s;
+        }
+        .retro-btn:hover { background: #3d52bf; }
+        .retro-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #000000;
+        }
+        .retro-btn-slate { background: #334155; }
+        .retro-btn-slate:hover { background: #475569; }
+
+        .ps1-postal-wrapper {
+            perspective: 1400px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .ps1-envelope {
+            position: relative;
+            background:
+                repeating-linear-gradient(
+                    -45deg,
+                    #8b1e1e 0px,
+                    #8b1e1e 10px,
+                    #f5eedc 10px,
+                    #f5eedc 20px,
+                    #1e3a5f 20px,
+                    #1e3a5f 30px,
+                    #f5eedc 30px,
+                    #f5eedc 40px
+                );
+            padding: 8px;
+            border: 4px solid #1a120b;
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.7);
+            margin-bottom: -4px;
+            z-index: 3;
+        }
+
+        .ps1-envelope-body {
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(120, 82, 45, 0.05) 0px,
+                    rgba(120, 82, 45, 0.05) 2px,
+                    transparent 2px,
+                    transparent 6px
+                ),
+                linear-gradient(180deg, #efe4c8 0%, #e2d1a8 100%);
+            border: 3px solid #5c3a21;
+            padding: 14px 18px;
+        }
+
+        .ps1-envelope-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .ps1-postmark {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            color: #3b2313;
+        }
+
+        .ps1-postmark-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            color: #7f1d1d;
+            letter-spacing: 0.06em;
+        }
+
+        .ps1-postmark-sub {
+            font-family: 'VT323', monospace;
+            font-size: 1.15rem;
+            color: #4a321f;
+            letter-spacing: 0.04em;
+        }
+
+        .ps1-stamp {
+            background: #1e293b;
+            border: 3px dashed #f5eedc;
+            outline: 2px solid #7f1d1d;
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #fde68a;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            line-height: 1.45;
+            box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+            flex-shrink: 0;
+        }
+
+        .ps1-stamp-star {
+            font-size: 13px;
+            color: #ef4444;
+        }
+
+        .ps1-envelope-flap {
+            height: 28px;
+            background: linear-gradient(180deg, #d5c091 0%, #e7d7b1 100%);
+            border: 3px solid #5c3a21;
+            border-bottom: 2px dashed #8b5a2b;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-origin: top center;
+            transform: rotateX(0deg);
+            pointer-events: none;
+            transition: transform 0.32s steps(6, end), background-color 0.25s;
+        }
+
+        .ps1-envelope.envelope-open .ps1-envelope-flap {
+            transform: rotateX(165deg);
+            background: linear-gradient(180deg, #c7b07e 0%, #d8c499 100%);
+        }
+
+        .ps1-envelope-seal {
+            background: #8b1e1e;
+            border: 2px solid #fcd34d;
+            color: #fef3c7;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            padding: 3px 8px;
+            box-shadow: 0 2px 0 #2b0909;
+        }
+
+        .ps1-folded-letter {
+            position: relative;
+            z-index: 2;
+            filter: drop-shadow(0 14px 0 rgba(0, 0, 0, 0.65));
+        }
+
+        .ps1-letter-fold {
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(92, 64, 35, 0.04) 0px,
+                    rgba(92, 64, 35, 0.04) 2px,
+                    transparent 2px,
+                    transparent 8px
+                ),
+                linear-gradient(90deg, #e8dcc2 0%, #f5eedc 8%, #f7f1e3 92%, #e5d7b8 100%);
+            border-left: 4px solid #3b2313;
+            border-right: 4px solid #3b2313;
+            color: #1f1610;
+            transform-origin: top center;
+            opacity: 0;
+            max-height: 0;
+            overflow: hidden;
+            transform: perspective(900px) rotateX(-78deg);
+            transition:
+                transform 0.24s steps(5, end),
+                opacity 0.18s steps(4, end),
+                max-height 0.28s ease-out;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .ps1-letter-fold.fold-panel-first { border-top: 4px solid #3b2313; }
+        .ps1-letter-fold.fold-panel-last { border-bottom: 4px solid #3b2313; }
+
+        .ps1-letter-fold.fold-visible {
+            opacity: 1;
+            max-height: 4500px;
+            transform: perspective(900px) rotateX(0deg);
+        }
+
+        .ps1-letter-fold.fold-unbounded {
+            max-height: none;
+            overflow: visible;
+        }
+
+        .ps1-letter-inner {
+            position: relative;
+            border-left: 3px double rgba(139, 30, 30, 0.35);
+            border-right: 3px double rgba(139, 30, 30, 0.35);
+            margin: 0 6px;
+        }
+
+        .ps1-fold-crease {
+            height: 6px;
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(92, 58, 33, 0.38) 0px,
+                    rgba(92, 58, 33, 0.38) 8px,
+                    transparent 8px,
+                    transparent 14px
+                ),
+                linear-gradient(180deg, rgba(0, 0, 0, 0.12) 0%, rgba(255, 255, 255, 0.45) 100%);
+        }
+
+        .ps1-letter-header {
+            border-bottom: 3px solid #7f1d1d;
+            text-align: center;
+        }
+
+        .ps1-letter-tag {
+            display: inline-block;
+            background: #7f1d1d;
+            color: #fef3c7;
+            border: 2px solid #d97706;
+            padding: 4px 12px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            letter-spacing: 0.06em;
+        }
+
+        .ps1-letter-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 1.05rem;
+            line-height: 1.45;
+            color: #7f1d1d;
+            text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.7);
+        }
+
+        .ps1-letter-subtitle {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            color: #4a321f;
+        }
+
+        .ps1-wishlist-section {
+            background: rgba(255, 252, 244, 0.68);
+            border: 2px solid #b89f74;
+            border-left: 5px solid #7f1d1d;
+            padding: 13px 16px;
+        }
+
+        .ps1-wishlist-heading {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.78rem;
+            line-height: 1.5;
+            color: #14532d;
+            border-bottom: 2px dashed rgba(92, 58, 33, 0.35);
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+        }
+
+        .ps1-wishlist-heading .heading-icon {
+            color: #7f1d1d;
+            margin-right: 4px;
+        }
+
+        .ps1-wishlist-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            font-family: 'VT323', monospace;
+            font-size: 1.42rem;
+            line-height: 1.42;
+            color: #1f140c;
+            letter-spacing: 0.015em;
+        }
+
+        .ps1-wishlist-list > li {
+            position: relative;
+            padding-left: 20px;
+            margin-bottom: 8px;
+        }
+
+        .ps1-wishlist-list > li:last-child { margin-bottom: 0; }
+
+        .ps1-wishlist-list > li::before {
+            content: '▪';
+            position: absolute;
+            left: 2px;
+            top: 0;
+            color: #8b1e1e;
+        }
+
+        .ps1-wishlist-list > li.ps1-featured-item {
+            background: rgba(254, 243, 199, 0.72);
+            border: 2px solid #d97706;
+            border-left: 5px solid #991b1b;
+            padding: 8px 10px 8px 24px;
+            margin-bottom: 10px;
+        }
+
+        .ps1-wishlist-list > li.ps1-featured-item::before {
+            content: '★';
+            left: 7px;
+            top: 8px;
+            color: #b45309;
+        }
+
+        .ps1-wishlist-sublist {
+            list-style: none;
+            padding-left: 16px;
+            margin-top: 4px;
+            font-size: 1.32rem;
+            color: #3b2313;
+        }
+
+        .ps1-wishlist-sublist li { margin-bottom: 2px; }
+
+        .ps1-wishlist-sublist li::before {
+            content: '› ';
+            color: #92400e;
+        }
+
+        .ps1-note-prose {
+            font-family: 'VT323', monospace;
+            font-size: 1.4rem;
+            line-height: 1.42;
+            color: #291b10;
+            white-space: pre-line;
+        }
+
+        .ps1-links-inline {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .ps1-affiliate-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #efe4c8;
+            color: #7f1d1d;
+            border: 2px solid #7f1d1d;
+            box-shadow: 2px 2px 0 rgba(59, 35, 19, 0.45);
+            padding: 2px 7px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            line-height: 1.4;
+            text-decoration: none;
+            letter-spacing: 0.03em;
+            transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.08s ease;
+        }
+
+        .ps1-affiliate-link:hover {
+            background: #8b1e1e;
+            color: #fef3c7;
+            border-color: #450a0a;
+        }
+
+        .ps1-affiliate-link:active {
+            transform: translate(1px, 1px);
+            box-shadow: 1px 1px 0 rgba(59, 35, 19, 0.45);
+        }
+
+        .ps1-price-badge {
+            display: inline-block;
+            background: #fef3c7;
+            color: #92400e;
+            border: 1.5px solid #d97706;
+            padding: 1px 6px;
+            margin-left: 6px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            vertical-align: middle;
+        }
+
+        .ps1-item-note {
+            display: block;
+            font-family: 'VT323', monospace;
+            font-size: 1.18rem;
+            color: #5c3a21;
+            margin-top: 1px;
+        }
+
+        .ps1-letter-footer {
+            border-top: 2px dashed rgba(92, 58, 33, 0.45);
+        }
+
+        .ps1-letter-signature {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 0.68rem;
+            line-height: 1.5;
+            color: #5c3a21;
+        }
+
+        .ps1-wax-seal {
+            width: 66px;
+            height: 66px;
+            background: #8b1e1e;
+            border: 3px solid #fbbf24;
+            outline: 2px solid #3b0a0a;
+            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            line-height: 1.45;
+            color: #fef3c7;
+            flex-shrink: 0;
+            clip-path: polygon(
+                10px 0%, calc(100% - 10px) 0%,
+                100% 10px, 100% calc(100% - 10px),
+                calc(100% - 10px) 100%, 10px 100%,
+                0% calc(100% - 10px), 0% 10px
+            );
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ps1-envelope-flap,
+            .ps1-letter-fold {
+                transition: none !important;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .ps1-letter-title { font-size: 0.82rem; }
+            .ps1-wishlist-heading { font-size: 0.68rem; }
+            .ps1-wishlist-list { font-size: 1.26rem; }
+            .ps1-postmark-title { font-size: 7px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <div class="crt-overlay" aria-hidden="true"></div>
+
+    <main class="wishlist-backdrop py-5 px-3 sm:px-6">
+        <div class="max-w-3xl mx-auto">
+            <header class="flex flex-wrap items-center justify-between gap-2 mb-8 relative z-20">
+                <button id="btn-replay-anim" type="button" class="retro-btn px-2.5 py-1.5 text-[8px] sm:text-[9px] rounded" title="Rejouer l'ouverture de l'enveloppe">
+                    ↻ REJOUER
+                </button>
+                <button id="btn-toggle-sound" type="button" class="retro-btn retro-btn-slate px-2.5 py-1.5 text-[8px] sm:text-[9px] rounded" title="Activer ou couper les bruitages papier">
+                    🔊 SON : ON
+                </button>
+            </header>
+
+            <div class="ps1-postal-wrapper w-full my-2">
+                <div id="retro-envelope" class="ps1-envelope">
+                    <div id="envelope-flap" class="ps1-envelope-flap">
+                        <div class="ps1-envelope-seal">
+                            <span id="env-seal-text">★ LL ★</span>
+                        </div>
+                    </div>
+
+                    <div class="ps1-envelope-body">
+                        <div class="ps1-envelope-meta">
+                            <div class="ps1-postmark">
+                                <span id="env-postmark-title" class="ps1-postmark-title">COURRIER D'HIVER • LINOLAND</span>
+                                <span id="env-postmark-sub" class="ps1-postmark-sub">ACHEMINEMENT PRIORITAIRE • LISTE DE NOËL</span>
+                            </div>
+                            <div class="ps1-stamp" aria-label="Timbre pixelisé LinoLand">
+                                <span id="env-stamp-star" class="ps1-stamp-star">★</span>
+                                <span id="env-stamp-label">LINOLAND<br>HIVER</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="folded-letter" class="ps1-folded-letter" aria-live="polite"></div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const WISHLIST_DATA = /*__WISHLIST_DATA_START__*/{
+  "version": 1,
+  "updatedAt": "2026-11-27T20:59:42.748Z",
+  "meta": {
+    "postmarkTitle": "COURRIER D'HIVER • LINOLAND",
+    "postmarkSub": "ACHEMINEMENT PRIORITAIRE • LISTE DE NOËL",
+    "stampStar": "★",
+    "stampLine1": "LINOLAND",
+    "stampLine2": "HIVER",
+    "sealText": "★ LL ★",
+    "tag": "✦ LISTE DE NOËL — LINOLAND ✦",
+    "title": "Idées de cadeaux & envies d'hiver",
+    "subtitle": "Liste de Noël — Références, tailles & liens",
+    "signature": "Fait à LinoLand — Édition Hiver & Noël",
+    "waxSealLine1": "★ LL ★",
+    "waxSealLine2": "NOËL"
+  },
+  "modules": [
+    {
+      "id": "mod_hightech",
+      "type": "list",
+      "title": "High-Tech, Audio & Musique",
+      "note": "",
+      "items": [
+        {
+          "id": "item_bose",
+          "label": "Casque audio",
+          "text": "Casque Bose QuietComfort Ultra 2",
+          "price": "",
+          "note": "",
+          "links": [
+            {
+              "label": "SITE BOSE",
+              "url": "https://www.bose.fr/"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "item_buds",
+          "label": "Écouteurs",
+          "text": "Samsung Galaxy Buds Pro 4 (coloris blancs)",
+          "price": "",
+          "note": "",
+          "links": [
+            {
+              "label": "SAMSUNG",
+              "url": "https://www.samsung.com/fr/"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "item_hisense",
+          "label": "Écran PC",
+          "text": "Écran PC Hisense 32''",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_son",
+          "label": "Sonorisation",
+          "text": "Système son de chambre (en réflexion)",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_vinyles",
+          "label": "Collection de Vinyles",
+          "text": "Vinyles souhaités :",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": [
+            {
+              "text": "The Weeknd — Dawn FM, Starboy, Hurry Up Tomorrow",
+              "url": "",
+              "linkLabel": ""
+            },
+            {
+              "text": "PARTYNEXTDOOR — Album 2013 & P3 (2016)",
+              "url": "",
+              "linkLabel": ""
+            },
+            {
+              "text": "Daniel Caesar — Freudian",
+              "url": "",
+              "linkLabel": ""
+            },
+            {
+              "text": "Take — Nyxia T3",
+              "url": "",
+              "linkLabel": ""
+            }
+          ]
+        },
+        {
+          "id": "item_cordes",
+          "label": "Instrument",
+          "text": "Jeu de cordes de guitare électrique",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_stand_casque",
+          "label": "Accessoire bureau",
+          "text": "Support de casque de bureau (bois / aluminium)",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_platines",
+      "type": "list",
+      "title": "Platines Vinyle",
+      "note": "",
+      "items": [
+        {
+          "id": "platine_marley",
+          "label": "Top 1 — House of Marley",
+          "text": "Stir It Up Wireless / Bluetooth 2 (bois / bambou)",
+          "price": "~220 €",
+          "note": "Bluetooth · RCA / USB · Neuf : 175–270 € · Occasion : 115–150 €",
+          "links": [
+            {
+              "label": "BOULANGER",
+              "url": "https://www.boulanger.com/ref/1235244"
+            },
+            {
+              "label": "AMAZON",
+              "url": "https://www.amazon.fr/House-Marley-Stir-Wireless-enregistrement/dp/B09TFMVDWW"
+            },
+            {
+              "label": "SON-VIDEO",
+              "url": "https://www.son-video.com/article/platines-vinyle-bluetooth/house-of-marley/stir-it-up-bluetooth-2"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "platine_sony",
+          "label": "Sony",
+          "text": "PS-LX310BT / PS-LX3BT",
+          "price": "~199 €",
+          "note": "Automatique · Bluetooth · RCA · Neuf (PS-LX3BT) : 199–249 € · Occasion (PS-LX310BT) : 80–150 €",
+          "links": [
+            {
+              "label": "AMAZON LX310BT",
+              "url": "https://www.amazon.fr/Sony-PS-LX310BT-Tourne-disque-Platine-Bluetooth/dp/B07MFBCCQG"
+            },
+            {
+              "label": "BOULANGER LX3BT",
+              "url": "https://www.boulanger.com/ref/1234213"
+            },
+            {
+              "label": "SON-VIDEO LX3BT",
+              "url": "https://www.son-video.com/article/vinyle-platines-vinyle-platines-vinyle-hi-fi/sony/ps-lx3bt-noir"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "platine_at_lpw30tk",
+          "label": "Audio-Technica",
+          "text": "AT-LPW30TK (bois Teck)",
+          "price": "~279 €",
+          "note": "Filaire RCA (sans Bluetooth) · Neuf : 269–299 € · Occasion : 180–220 €",
+          "links": [
+            {
+              "label": "FNAC TECK",
+              "url": "https://www.fnac.com/Platine-vinyle-Audio-Technica-AT-LPW30-Teck/a13922440/w-4"
+            },
+            {
+              "label": "SON-VIDEO TECK",
+              "url": "https://www.son-video.com/article/vinyle-platines-vinyle-platines-vinyle-hi-fi/audio-technica/at-lpw30tk"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_tailles",
+      "type": "note",
+      "title": "Vêtements — Tailles",
+      "note": "Hauts : S (ajusté) ou M (boxy / court)\nJeans : W30 L30 (100 % coton, Relaxed / Loose Straight)\nJoggings : S ou M (Open-Leg)\nChaussures : 44 EU (43,5 min)\nCaleçons : S ou M • Chaussettes courtes : 43–46 (blanc, noir, beige, marron)",
+      "items": []
+    },
+    {
+      "id": "mod_vet_nb2002r",
+      "type": "list",
+      "title": "Vêtements — New Balance 2002R",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_nb2002r_1",
+          "label": "New Balance",
+          "text": "2002R (M2002RST)",
+          "price": "~90 €",
+          "note": "Taille : 44 EU · Occasion : ~55–80 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-2002r-m2002rst.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_nb2002r_2",
+          "label": "New Balance",
+          "text": "2002R Beige / Crème (U2002RB)",
+          "price": "~108 €",
+          "note": "Taille : 44 EU · Occasion : ~60–90 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-2002-u2002rb.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_nb2002r_3",
+          "label": "New Balance",
+          "text": "2002R Castlerock (U2002RH)",
+          "price": "~120 €",
+          "note": "Taille : 44 EU · Occasion : ~65–95 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-2002r-castlerock-u2002rh.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_nb2002r_4",
+          "label": "New Balance",
+          "text": "2002R Protection Pack (M20024J7)",
+          "price": "~129 €",
+          "note": "Taille : 44 EU · Occasion : ~75–110 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-m2002d-m20024j7.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_nb550",
+      "type": "list",
+      "title": "Vêtements — New Balance 550",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_nb550_1",
+          "label": "New Balance",
+          "text": "550 (BB550DOB)",
+          "price": "~118 €",
+          "note": "Taille : 44 EU · Occasion : ~45–70 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-550-bb550dob.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_nb550_2",
+          "label": "New Balance",
+          "text": "550 Navy (BB550WA1)",
+          "price": "~118 €",
+          "note": "Taille : 44 EU · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-550-navy-blue-bb550wa1.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_nb550_3",
+          "label": "New Balance",
+          "text": "550 (BB550PB1)",
+          "price": "~140 €",
+          "note": "Taille : 44 EU · Occasion : ~45–75 €",
+          "links": [
+            {
+              "label": "EVERYSIZE",
+              "url": "https://www.everysize.com/fr/p/new-balance-bb550pb1-bb550pb1.html?size=eu-44"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_vestes",
+      "type": "list",
+      "title": "Vêtements — Blousons & Vestes",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_veste_1",
+          "label": "Levi's®",
+          "text": "Type III Sherpa Trucker — Built to Last (Noir Délavé)",
+          "price": "~83 €",
+          "note": "Taille : M · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-trucker-veste-en-jean-built-to-last-sherpa-trk-le222h00f-q12.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_veste_2",
+          "label": "PULL&BEAR",
+          "text": "Padded Bomber Jacket — Noir (Black)",
+          "price": "~36 €",
+          "note": "Taille : S/M · Occasion : ~15–22 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-padded-bomber-jacket-jacket-blouson-bomber-black-puc22t15h-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_veste_3",
+          "label": "PULL&BEAR",
+          "text": "Shirt Collar Bomber Jacket — Black",
+          "price": "~30 €",
+          "note": "Taille : S/M · Occasion : ~12–18 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-blouson-bomber-black-puc22t14y-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_veste_4",
+          "label": "PULL&BEAR",
+          "text": "Blouson Bomber Court Épuré — Black",
+          "price": "~26 €",
+          "note": "Taille : S/M · Occasion : ~10–16 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-blouson-bomber-black-puc22t15y-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_veste_5",
+          "label": "PULL&BEAR",
+          "text": "Blouson Suédine & Mouton — Black",
+          "price": "~46 €",
+          "note": "Taille : S/M · Occasion : ~18–28 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-faux-suede-and-faux-shearling-jacket-veste-en-similicuir-black-puc22t161-q11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_pulls",
+      "type": "list",
+      "title": "Vêtements — Pulls & Quarter-Zips",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_pull_1",
+          "label": "Next",
+          "text": "Edit Knitted V-Neck — Teal Blue (Sarcelle)",
+          "price": "~40 €",
+          "note": "Taille : S · Occasion : ~15–22 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/next-edit-knitted-v-neck-pullover-teal-blue-nx322q1et-p11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_2",
+          "label": "Next",
+          "text": "Relaxed Fit Cable Crew Neck — Teal Blue",
+          "price": "~25 €",
+          "note": "Taille : S · Occasion : ~10–18 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/next-pullover-teal-blue-nx322q154-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_3",
+          "label": "Polo Ralph Lauren",
+          "text": "Cable-Knit Cotton Sweater — Beige",
+          "price": "~119 €",
+          "note": "Taille : S/M · Occasion : ~45–70 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-cable-knit-cotton-sweater-pullover-beige-po222q06i-a12.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_4",
+          "label": "Polo Ralph Lauren",
+          "text": "Cable-Knit Quarter-Zip — Andover Cream",
+          "price": "~195 €",
+          "note": "Taille : S/M · Occasion : ~55–85 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-cable-knit-cotton-quarter-zip-jumper-pullover-andover-cream-po222q08b-k14.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_5",
+          "label": "Polo Ralph Lauren",
+          "text": "Cable-Knit Cotton Sweater — Blue Hyacinth",
+          "price": "~140 €",
+          "note": "Taille : S/M · Occasion : ~45–70 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-cable-knit-cotton-sweater-pullover-blue-hyacinth-po222q06i-k28.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_6",
+          "label": "Polo Ralph Lauren",
+          "text": "Luxury Jersey Quarter-Zip — Parchment Cream",
+          "price": "~105 €",
+          "note": "Taille : S/M · Occasion : ~40–60 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-luxury-jersey-quarter-zip-pullover-sweatshirt-parchment-cream-po222s090-a12.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_7",
+          "label": "Polo Ralph Lauren",
+          "text": "Double-Knit Quarter-Zip — Aviator Navy",
+          "price": "~200 €",
+          "note": "Taille : S/M · Occasion : ~55–85 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-double-knit-quarter-zip-pullover-sweatshirt-aviator-navy-po222s0og-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_8",
+          "label": "Polo Ralph Lauren",
+          "text": "Double-Knit Quarter-Zip — Polo Black",
+          "price": "~159 €",
+          "note": "Taille : S/M · Occasion : ~50–75 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-double-knit-quarter-zip-pullover-sweatshirt-polo-blackc1730-po222s0og-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_9",
+          "label": "Polo Ralph Lauren",
+          "text": "Estate Rib Quarter-Zip — Tuscan Beige Heather",
+          "price": "~108 €",
+          "note": "Taille : S/M · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-estate-rib-quarter-zip-pullover-sweatshirt-tuscan-beige-heather-po222s0os-b12.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_pull_10",
+          "label": "Polo Ralph Lauren",
+          "text": "Knit Cotton Quarter-Zip Sweater — Black",
+          "price": "~220 €",
+          "note": "Taille : S/M · Occasion : ~60–90 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-sweater-half-zip-pullover-black-po222q0kl-q11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_tops_slim",
+      "type": "list",
+      "title": "Vêtements — Polos & T-shirts",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_slim_1",
+          "label": "Weekday",
+          "text": "Great Boxy Heavyweight T-Shirt — White",
+          "price": "~25 €",
+          "note": "Taille : S · Occasion : ~10–15 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/weekday-great-boxy-t-shirt-basique-white-web22o064-a11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_2",
+          "label": "Urban Classics",
+          "text": "Cropped Tee — White",
+          "price": "~15 €",
+          "note": "Taille : S/M · Occasion : ~6–10 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/urban-classics-t-shirt-basique-white-ur622o0ai-a11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_3",
+          "label": "Polo Ralph Lauren",
+          "text": "Custom Slim Fit Jersey T-Shirt — Black",
+          "price": "~56 €",
+          "note": "Taille : S/M · Occasion : ~18–30 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-custom-slim-fit-crewneck-t-shirt-t-shirt-basique-black-po222o06x-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_4",
+          "label": "Polo Ralph Lauren",
+          "text": "Custom Slim Fit Jersey T-Shirt — Parchment Cream",
+          "price": "~50 €",
+          "note": "Taille : S/M · Occasion : ~18–30 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-short-sleeve-t-shirt-basique-parchment-cream-po222o03f-a18.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_5",
+          "label": "Polo Ralph Lauren",
+          "text": "Custom Slim Fit T-Shirt — White",
+          "price": "~64 €",
+          "note": "Taille : S/M · Occasion : ~20–32 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-custom-slim-fit-t-shirt-basique-white-po222o045-a11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_6",
+          "label": "Polo Ralph Lauren",
+          "text": "Custom Slim Fit Stretch Polo — White",
+          "price": "~77 €",
+          "note": "Taille : S/M · Occasion : ~25–45 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-custom-slim-fit-stretch-mesh-shirt-polo-white-po222p0p0-a11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_7",
+          "label": "Polo Ralph Lauren",
+          "text": "Custom Slim Fit Mesh Polo — Pale Cream",
+          "price": "~81 €",
+          "note": "Taille : S/M · Occasion : ~28–45 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-custom-slim-fit-mesh-polo-shirt-polo-pale-cream-po222p0h7-a12.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_slim_8",
+          "label": "PULL&BEAR",
+          "text": "Boxy Fit T-Shirt — White",
+          "price": "~16 €",
+          "note": "Taille : S · Occasion : ~6–10 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-t-shirt-basique-white-puc22o22q-a11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_rugby",
+      "type": "list",
+      "title": "Vêtements — Polos Rugby Ralph Lauren",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_rugby_1",
+          "label": "Polo Ralph Lauren",
+          "text": "Big Fit Polo Sport Rugby — Purple Lilac",
+          "price": "~111 €",
+          "note": "Taille : S/M · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-big-fit-polo-sport-rugby-shirt-pullover-purple-lilac-po222q0l2-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_rugby_2",
+          "label": "Polo Ralph Lauren",
+          "text": "Iconic Rugby Shirt — White / Green",
+          "price": "~215 €",
+          "note": "Taille : M · Occasion : ~45–75 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-the-iconic-rugby-shirt-t-shirt-a-manches-longues-whitegreen-po222o05g-a14.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_rugby_3",
+          "label": "Polo Ralph Lauren",
+          "text": "Big Fit Striped Rugby — Pink / Navy",
+          "price": "~130 €",
+          "note": "Taille : S/M · Occasion : ~45–70 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-big-fit-striped-jersey-rugby-shirt-t-shirt-a-manches-longues-carmel-pinknewport-navy-po222o0rn-j11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_rugby_4",
+          "label": "Polo Ralph Lauren",
+          "text": "Iconic Rugby Shirt — Cream / Brown",
+          "price": "~127 €",
+          "note": "Taille : M · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-the-iconic-rugby-shirt-t-shirt-a-manches-longues-creambrown-po222o05g-a15.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_hoodies",
+      "type": "list",
+      "title": "Vêtements — Hoodies & Zip-Hoodies",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_hoodie_1",
+          "label": "PULL&BEAR",
+          "text": "Boxy Fit Hoodie — Dark Green",
+          "price": "~30 €",
+          "note": "Taille : S/M · Occasion : ~12–18 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-boxy-fit-hoodie-sweat-a-capuche-dark-green-puc22s16i-m11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_2",
+          "label": "Bershka",
+          "text": "Boxy Fit Hoodie — Olive",
+          "price": "~26 €",
+          "note": "Taille : S/M · Occasion : ~10–16 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/bershka-boxy-fit-hoodie-sweat-a-capuche-olive-bej22s0m2-n11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_3",
+          "label": "Pegador",
+          "text": "Logo Oversized Hoodie — Washed Dark Teal",
+          "price": "~70 €",
+          "note": "Taille : S · Occasion : ~25–40 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pegador-logo-oversized-hoodie-black-sweat-a-capuche-washed-dark-teal-white-pep21003d-p11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_4",
+          "label": "Polo Ralph Lauren",
+          "text": "Double-Knit Full-Zip Hoodie — Dark Sport Heather",
+          "price": "~110 €",
+          "note": "Taille : S/M · Occasion : ~40–65 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/polo-ralph-lauren-double-knit-full-zip-hoodie-sweat-zippe-dark-sport-heatherc1730-po222s0do-c18.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_5",
+          "label": "Carhartt WIP",
+          "text": "Hooded Chase Zip — Dark Navy / Gold",
+          "price": "~76 €",
+          "note": "Taille : S/M · Occasion : ~32–48 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/carhartt-wip-hooded-chase-sweat-zippe-dark-navygold-coloured-c1422s0er-k13.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_6",
+          "label": "Carhartt WIP",
+          "text": "Hooded Chase Zip — Dark Green",
+          "price": "~57 €",
+          "note": "Taille : S/M · Occasion : ~28–42 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/carhartt-wip-hooded-chase-sweat-zippe-dark-green-c1422s0er-m14.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_hoodie_7",
+          "label": "Carhartt WIP",
+          "text": "Hooded American Script — Graphite",
+          "price": "~70 €",
+          "note": "Taille : S · Occasion : ~32–48 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/carhartt-wip-hooded-american-script-sweat-a-capuche-graphite-c1422s04m-c16.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_jeans",
+      "type": "list",
+      "title": "Vêtements — Jeans (W30 L30)",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_jean_1",
+          "label": "PULL&BEAR",
+          "text": "Relaxed Fit Baggy — Dark Blue",
+          "price": "~36 €",
+          "note": "Taille : W30 · Occasion : ~14–22 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pullandbear-relaxed-fit-baggy-jeans-jean-baggy-dark-blue-puc22g0ya-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_2",
+          "label": "Levi's®",
+          "text": "568 Loose Straight — Hard Rain (Bleu Moyen)",
+          "price": "~54 €",
+          "note": "Taille : W30 L30 · Occasion : ~25–42 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-568-stay-loose-jean-large-hard-rain-le222g0a4-k39.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_3",
+          "label": "Levi's®",
+          "text": "568 Loose Straight — Welcome To The Rodeo (Charcoal)",
+          "price": "~72 €",
+          "note": "Taille : W30 L30 · Occasion : ~28–45 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-568-loose-straight-jean-large-welcome-to-the-rodeo-le222g0a4-q13.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_4",
+          "label": "Levi's®",
+          "text": "568 Loose Straight — Onyx Badge (Noir Profond)",
+          "price": "~66 €",
+          "note": "Taille : W30 L30 · Occasion : ~28–45 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-568-loose-straight-jean-large-onyx-badge-le222g0a4-q16.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_5",
+          "label": "Levi's®",
+          "text": "555® Relaxed Straight — Good As New Rinse (Brut Foncé)",
+          "price": "~44 €",
+          "note": "Taille : W30 L30 · Occasion : ~22–38 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-jean-boyfriend-good-as-new-rinse-le222g0g7-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_6",
+          "label": "Levi's®",
+          "text": "555® Relaxed Straight — Making My Way (Bleu Moyen)",
+          "price": "~44 €",
+          "note": "Taille : W30 L30 · Occasion : ~22–38 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-555-relaxed-straight-jean-boyfriend-making-my-way-le222g0g7-k24.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_7",
+          "label": "Levi's®",
+          "text": "555® Relaxed Straight — Cheers To That (Gris Délavé)",
+          "price": "~56 €",
+          "note": "Taille : W30 L30 · Occasion : ~25–40 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-jean-boyfriend-grey-denim-le222g0g7-c11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jean_8",
+          "label": "Levi's®",
+          "text": "555® Relaxed Straight — Forget Me Nots (Noir)",
+          "price": "~56 €",
+          "note": "Taille : W30 L30 · Occasion : ~25–40 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-jean-boyfriend-forget-me-nots-le222g0g7-q11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_joggings",
+      "type": "list",
+      "title": "Vêtements — Joggings Open-Leg",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_jog_1",
+          "label": "Dropsize",
+          "text": "Open Leg Jogger — Steel Grey",
+          "price": "~46 €",
+          "note": "Taille : S/M · Occasion : ~15–25 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/dropsize-open-leg-jogger-pantalon-de-survetement-steel-grey-dbb22e01m-c13.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jog_2",
+          "label": "Dropsize",
+          "text": "Embroidery Baggy Open Leg Jogger — Grey Melange",
+          "price": "~46 €",
+          "note": "Taille : S/M · Occasion : ~16–25 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/dropsize-embroidery-baggy-open-leg-jogger-pantalon-de-survetement-grey-melange-dbb22e01u-c11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jog_3",
+          "label": "Dropsize",
+          "text": "Open Leg Jogger — Acid Washed Morning Dove (Beige)",
+          "price": "~50 €",
+          "note": "Taille : S/M · Occasion : ~18–28 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/dropsize-open-leg-jogger-pantalon-de-survetement-acid-washed-morning-dove-dbb22e021-b11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_jog_4",
+          "label": "Dropsize",
+          "text": "Embroidery Baggy Open Leg Jogger — Black",
+          "price": "~50 €",
+          "note": "Taille : S/M · Occasion : ~18–28 €",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/dropsize-embroidery-baggy-open-leg-jogger-pantalon-de-survetement-black-dbb22e01u-q11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_vet_sousvet",
+      "type": "list",
+      "title": "Vêtements — Caleçons & Chaussettes",
+      "note": "",
+      "items": [
+        {
+          "id": "vet_sv_1",
+          "label": "Marks & Spencer",
+          "text": "5 Pack Cool Fresh — Caleçon Coupe Droite (Denim Mix)",
+          "price": "~44 €",
+          "note": "Taille : S/M",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/marks-and-spencer-calecon-denim-mix-qm482h003-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_2",
+          "label": "Levi's®",
+          "text": "2 Pack Caleçon Coton — Light Blue / Navy",
+          "price": "~18 €",
+          "note": "Taille : S/M",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/levis-men-boxer-2-pack-calecon-light-bluenavy-le282t01a-k11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_3",
+          "label": "H.I.S",
+          "text": "5 Pack Caleçon Coupe Large Maîtrisée — Noir",
+          "price": "~24 €",
+          "note": "Taille : S/M",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/his-calecon-schwarz-4hi82o00a-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_4",
+          "label": "New Balance",
+          "text": "Everyday Ankle 6 Pack — Beige / White",
+          "price": "~22 €",
+          "note": "Taille : 43–46",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/new-balance-everyday-ankle-unisex-6-pack-chaussettes-beigewhite-ne281000j-b11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_5",
+          "label": "Karl Kani",
+          "text": "Signature Ankle 3 Pack — Noir / Écru / Sable",
+          "price": "~11 €",
+          "note": "Taille : 43–46",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/karl-kani-chaussettes-blackoff-whitesand-kk181001b-a11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_6",
+          "label": "New Balance",
+          "text": "Seasonal Ankle 3 Pack — Gris / Off-White",
+          "price": "~12 €",
+          "note": "Taille : 43–46",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/new-balance-logo-seasonal-ankle-unisex-3-pack-chaussettes-greyoff-white-ne2810017-c13.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_7",
+          "label": "Pier One",
+          "text": "5 Pack Petites Chaussettes — Noir",
+          "price": "~9 €",
+          "note": "Taille : 43–46",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/pier-one-5-pack-chaussettes-black-pi982f051-q11.html"
+            }
+          ],
+          "subitems": []
+        },
+        {
+          "id": "vet_sv_8",
+          "label": "Boggi Milano",
+          "text": "3 Pack Chaussettes Sneakers — White",
+          "price": "~25 €",
+          "note": "Taille : 43–45",
+          "links": [
+            {
+              "label": "ZALANDO",
+              "url": "https://www.zalando.fr/boggi-milano-3-pack-chaussettes-pour-sneakers-white-bq182f041-a11.html"
+            }
+          ],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_chambre",
+      "type": "list",
+      "title": "Chambre & Aménagement",
+      "note": "",
+      "items": [
+        {
+          "id": "item_etagere",
+          "label": "Rangement",
+          "text": "Meubles de rangement muraux pour les livres",
+          "price": "",
+          "note": "Voir a leroy merlin ou selon les arrives lbc",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_fauteuil",
+          "label": "Détente",
+          "text": "Fauteuil ou petit canapé",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_lampe",
+          "label": "Ambiance",
+          "text": "Lampe d'ambiance chaude à intensité réglable pour le coin lecture",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_cadres_vinyles",
+          "label": "Décoration",
+          "text": "support vinyle mureau",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        }
+      ]
+    },
+    {
+      "id": "mod_loisirs",
+      "type": "list",
+      "title": "Culture, Loisirs & Idées Bonus",
+      "note": "",
+      "items": [
+        {
+          "id": "item_livre",
+          "label": "Lecture",
+          "text": "Death Note Black Edition, jai deja le tome 1",
+          "price": "",
+          "note": "Tome 2",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_parfum",
+          "label": "Parfum",
+          "text": "Parfums de Marly Layton",
+          "price": "",
+          "note": "",
+          "links": [
+            {
+              "label": "AMAZON",
+              "url": "https://www.amazon.fr/Parfums-Marly-Layton-Eau-parfum/dp/B072WCC7HB?source=ps-sl-shoppingads-lpcontext&ref_=fplfs&psc=1&smid=ACTU7YDR3EKG7&nis=8&ch=1"
+            }
+          ],
+          "subitems": [
+            {
+              "text": "Essential Parfums Bois Impérial",
+              "url": "https://www.galerieslafayette.com/p/bois+imperial+by+quentin+bisch-eau+de+parfum+rechargeable-essential+parfums/76627672/378?nis=8&ch=1",
+              "linkLabel": "GALERIESLAFAYE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mod_projets",
+      "type": "list",
+      "title": "Hors-Forfait / Projets de vie",
+      "note": "",
+      "items": [
+        {
+          "id": "item_moto",
+          "label": "Deux-roues",
+          "text": "Permis Moto",
+          "price": "",
+          "note": "",
+          "links": [],
+          "subitems": []
+        },
+        {
+          "id": "item_bateau",
+          "label": "Nautisme",
+          "text": "Permis Bateau",
+          "price": "300",
+          "note": "",
+          "links": [],
+          "subitems": []
+        }
+      ]
+    }
+  ]
+}/*__WISHLIST_DATA_END__*/;
+
+        let soundEnabled = true;
+        let audioCtx = null;
+        let unfoldTimers = [];
+
+        function ensureAudio() {
+            if (!soundEnabled) return null;
+            if (!audioCtx) {
+                const AudioClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioClass) audioCtx = new AudioClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playPaperRustleSound(stepIndex = 0) {
+            const ctx = ensureAudio();
+            if (!ctx || ctx.state !== 'running') return;
+            try {
+                const now = ctx.currentTime;
+                const duration = 0.085;
+                const frameCount = Math.floor(ctx.sampleRate * duration);
+                const buffer = ctx.createBuffer(1, frameCount, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < frameCount; i++) {
+                    const env = Math.sin((i / frameCount) * Math.PI);
+                    data[i] = (Math.random() * 2 - 1) * env * 0.42;
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1150 + stepIndex * 180, now);
+                filter.Q.setValueAtTime(1.8, now);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.15, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                noise.start(now);
+                noise.stop(now + duration + 0.01);
+            } catch (e) {}
+        }
+
+        function playUiClick(pitch = 720) {
+            const ctx = ensureAudio();
+            if (!ctx || ctx.state !== 'running') return;
+            try {
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(pitch, now);
+                osc.frequency.setValueAtTime(pitch * 1.25, now + 0.035);
+                gain.gain.setValueAtTime(0.045, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } catch (e) {}
+        }
+
+        ['pointerdown', 'keydown'].forEach(evt => {
+            window.addEventListener(evt, () => ensureAudio(), { once: true, passive: true });
+        });
+
+        function initSnowCanvas() {
+            const canvas = document.getElementById('snow-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const flakes = [];
+            const FLAKE_COUNT = 75;
+
+            function resize() {
+                canvas.width = Math.max(320, Math.floor(window.innerWidth * 0.45));
+                canvas.height = Math.max(240, Math.floor(window.innerHeight * 0.45));
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            for (let i = 0; i < FLAKE_COUNT; i++) {
+                flakes.push({
+                    x: Math.random(),
+                    y: Math.random(),
+                    speed: 0.04 + Math.random() * 0.07,
+                    drift: (Math.random() - 0.5) * 0.025,
+                    size: (i % 4 === 0) ? 2 : 1,
+                    alpha: 0.35 + Math.random() * 0.5
+                });
+            }
+
+            let lastTime = performance.now();
+            function tick(now) {
+                const dt = Math.min(0.05, (now - lastTime) / 1000);
+                lastTime = now;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    f.y += f.speed * dt;
+                    f.x += f.drift * dt;
+                    if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+                    if (f.x < -0.02) f.x = 1.02;
+                    if (f.x > 1.02) f.x = -0.02;
+
+                    ctx.fillStyle = `rgba(226, 232, 240, ${f.alpha})`;
+                    ctx.fillRect(Math.floor(f.x * canvas.width), Math.floor(f.y * canvas.height), f.size, f.size);
+                }
+                requestAnimationFrame(tick);
+            }
+            requestAnimationFrame(tick);
+        }
+
+        function sanitizeSafeUrl(rawUrl) {
+            if (!rawUrl || typeof rawUrl !== 'string') return '';
+            const trimmed = rawUrl.trim();
+            if (!trimmed) return '';
+            if (/^(https?:\/\/)/i.test(trimmed)) return trimmed;
+            if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return 'https://' + trimmed;
+            return '';
+        }
+
+        function inferLinkLabel(rawUrl) {
+            const safe = sanitizeSafeUrl(rawUrl);
+            if (!safe) return 'VOIR L\'ARTICLE';
+            try {
+                const host = new URL(safe).hostname.toLowerCase().replace(/^www\./, '');
+                const knownBrands = [
+                    ['amazon.', 'AMAZON'], ['amzn.', 'AMAZON'], ['everysize.', 'EVERYSIZE'], ['son-video.', 'SON-VIDEO'],
+                    ['fnac.', 'FNAC'], ['darty.', 'DARTY'], ['boulanger.', 'BOULANGER'], ['bose.', 'BOSE'],
+                    ['samsung.', 'SAMSUNG'], ['apple.', 'APPLE'], ['ralphlauren.', 'RALPH LAUREN'],
+                    ['nike.', 'NIKE'], ['adidas.', 'ADIDAS'], ['ikea.', 'IKEA'],
+                    ['cdiscount.', 'CDISCOUNT'], ['ldlc.', 'LDLC'], ['cultura.', 'CULTURA'],
+                    ['zalando.', 'ZALANDO'], ['asos.', 'ASOS']
+                ];
+                for (let i = 0; i < knownBrands.length; i++) {
+                    if (host.includes(knownBrands[i][0])) return knownBrands[i][1];
+                }
+                const root = host.split('.')[0];
+                return root ? root.toUpperCase().slice(0, 14) : 'VOIR L\'ARTICLE';
+            } catch (e) {
+                return 'VOIR L\'ARTICLE';
+            }
+        }
+
+        function createEl(tag, className, textContent) {
+            const el = document.createElement(tag);
+            if (className) el.className = className;
+            if (textContent !== undefined && textContent !== null) el.textContent = textContent;
+            return el;
+        }
+
+        function renderEnvelopeMeta() {
+            const m = WISHLIST_DATA.meta || {};
+            document.getElementById('env-postmark-title').textContent = m.postmarkTitle || 'COURRIER D\'HIVER • LINOLAND';
+            document.getElementById('env-postmark-sub').textContent = m.postmarkSub || 'LISTE DE NOËL';
+            document.getElementById('env-stamp-star').textContent = m.stampStar || '★';
+            document.getElementById('env-seal-text').textContent = m.sealText || '★ LL ★';
+            const stampLabel = document.getElementById('env-stamp-label');
+            stampLabel.textContent = '';
+            stampLabel.appendChild(document.createTextNode(m.stampLine1 || 'LINOLAND'));
+            stampLabel.appendChild(document.createElement('br'));
+            stampLabel.appendChild(document.createTextNode(m.stampLine2 || 'HIVER'));
+        }
+
+        function buildModuleSection(mod, modIndex) {
+            const sec = createEl('section', 'ps1-wishlist-section');
+            const h3 = createEl('h3', 'ps1-wishlist-heading');
+            const numPrefix = String(modIndex + 1).padStart(2, '0') + '.';
+            h3.appendChild(createEl('span', 'heading-icon', numPrefix + ' '));
+            h3.appendChild(document.createTextNode(mod.title || ''));
+            sec.appendChild(h3);
+
+            if (mod.type === 'note') {
+                sec.appendChild(createEl('div', 'ps1-note-prose', mod.note || ''));
+                return sec;
+            }
+
+            const ul = createEl('ul', 'ps1-wishlist-list');
+            (Array.isArray(mod.items) ? mod.items : []).forEach(item => {
+                const li = createEl('li');
+                if (item.label && /^(★|top\s*1\b)/i.test(item.label.trim())) li.classList.add('ps1-featured-item');
+                if (item.label) {
+                    li.appendChild(createEl('strong', '', `${item.label} : `));
+                }
+                li.appendChild(document.createTextNode(item.text || ''));
+
+                if (item.price) {
+                    li.appendChild(createEl('span', 'ps1-price-badge', item.price));
+                }
+
+                const validLinks = (Array.isArray(item.links) ? item.links : []).filter(l => sanitizeSafeUrl(l.url));
+                if (validLinks.length > 0) {
+                    const linksSpan = createEl('span', 'ps1-links-inline');
+                    validLinks.forEach(lnk => {
+                        const a = createEl('a', 'ps1-affiliate-link');
+                        a.href = sanitizeSafeUrl(lnk.url);
+                        a.target = '_blank';
+                        a.rel = 'noopener noreferrer sponsored';
+                        a.textContent = `↗ ${(lnk.label || inferLinkLabel(lnk.url)).toUpperCase()}`;
+                        linksSpan.appendChild(a);
+                    });
+                    li.appendChild(linksSpan);
+                }
+
+                if (item.note) {
+                    li.appendChild(createEl('span', 'ps1-item-note', `→ ${item.note}`));
+                }
+
+                const subitems = Array.isArray(item.subitems) ? item.subitems : [];
+                if (subitems.length > 0) {
+                    const subUl = createEl('ul', 'ps1-wishlist-sublist');
+                    subitems.forEach(sub => {
+                        const subLi = createEl('li');
+                        subLi.appendChild(document.createTextNode(sub.text || ''));
+                        const subSafeUrl = sanitizeSafeUrl(sub.url);
+                        if (subSafeUrl) {
+                            const wrap = createEl('span', 'ps1-links-inline');
+                            const a = createEl('a', 'ps1-affiliate-link');
+                            a.href = subSafeUrl;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer sponsored';
+                            a.textContent = `↗ ${(sub.linkLabel || inferLinkLabel(subSafeUrl)).toUpperCase()}`;
+                            wrap.appendChild(a);
+                            subLi.appendChild(wrap);
+                        }
+                        subUl.appendChild(subLi);
+                    });
+                    li.appendChild(subUl);
+                }
+                ul.appendChild(li);
+            });
+
+            sec.appendChild(ul);
+            return sec;
+        }
+
+        function renderLetter(animateUnfold = true) {
+            renderEnvelopeMeta();
+            const container = document.getElementById('folded-letter');
+            container.innerHTML = '';
+
+            const meta = WISHLIST_DATA.meta || {};
+            const modules = Array.isArray(WISHLIST_DATA.modules) ? WISHLIST_DATA.modules : [];
+            const renderList = modules.length > 0 ? modules : [null];
+            const totalFolds = renderList.length;
+
+            renderList.forEach((mod, idx) => {
+                const isFirst = (idx === 0);
+                const isLast = (idx === totalFolds - 1);
+
+                const foldDiv = createEl('div', 'ps1-letter-fold');
+                if (isFirst) foldDiv.classList.add('fold-panel-first');
+                if (isLast) foldDiv.classList.add('fold-panel-last');
+                if (!animateUnfold) foldDiv.classList.add('fold-visible', 'fold-unbounded');
+
+                const innerClasses = ['ps1-letter-inner', 'px-5', 'sm:px-10'];
+                innerClasses.push(isFirst ? 'pt-6' : 'pt-5');
+                innerClasses.push(isLast ? 'pb-7' : 'pb-5');
+                const inner = createEl('div', innerClasses.join(' '));
+
+                if (isFirst) {
+                    const header = createEl('div', 'ps1-letter-header mb-5 pb-4');
+                    header.appendChild(createEl('div', 'ps1-letter-tag mb-2', meta.tag || '✦ LISTE DE NOËL — LINOLAND ✦'));
+                    header.appendChild(createEl('h1', 'ps1-letter-title', meta.title || 'Idées de cadeaux & envies d\'hiver'));
+                    header.appendChild(createEl('p', 'ps1-letter-subtitle mt-1', meta.subtitle || ''));
+                    inner.appendChild(header);
+                }
+
+                if (mod) {
+                    inner.appendChild(buildModuleSection(mod, idx));
+                }
+
+                if (isLast) {
+                    const footer = createEl('div', 'ps1-letter-footer flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 mt-6');
+                    footer.appendChild(createEl('div', 'ps1-letter-signature', meta.signature || 'Fait à LinoLand — Édition Hiver & Noël'));
+
+                    const wax = createEl('div', 'ps1-wax-seal');
+                    wax.setAttribute('aria-label', 'Cachet LinoLand');
+                    const waxSpan = document.createElement('span');
+                    waxSpan.appendChild(document.createTextNode(meta.waxSealLine1 || '★ LL ★'));
+                    waxSpan.appendChild(document.createElement('br'));
+                    waxSpan.appendChild(document.createTextNode(meta.waxSealLine2 || 'NOËL'));
+                    wax.appendChild(waxSpan);
+                    footer.appendChild(wax);
+                    inner.appendChild(footer);
+                }
+
+                foldDiv.appendChild(inner);
+                if (!isLast) {
+                    const crease = createEl('div', 'ps1-fold-crease');
+                    crease.setAttribute('aria-hidden', 'true');
+                    foldDiv.appendChild(crease);
+                }
+                container.appendChild(foldDiv);
+            });
+
+            if (animateUnfold) {
+                while (unfoldTimers.length > 0) clearTimeout(unfoldTimers.pop());
+                const envEl = document.getElementById('retro-envelope');
+                const folds = Array.from(document.querySelectorAll('#folded-letter .ps1-letter-fold'));
+                const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (reduced) {
+                    if (envEl) envEl.classList.add('envelope-open');
+                    folds.forEach(f => f.classList.add('fold-visible', 'fold-unbounded'));
+                    return;
+                }
+                if (envEl) envEl.classList.remove('envelope-open');
+                folds.forEach(f => f.classList.remove('fold-visible', 'fold-unbounded'));
+
+                unfoldTimers.push(setTimeout(() => {
+                    if (envEl) envEl.classList.add('envelope-open');
+                    playPaperRustleSound(0);
+                }, 60));
+
+                const stepMs = folds.length > 6 ? Math.max(80, Math.floor(1100 / folds.length)) : 175;
+                folds.forEach((fold, idx) => {
+                    unfoldTimers.push(setTimeout(() => {
+                        fold.classList.add('fold-visible');
+                        if (idx < 5) playPaperRustleSound(idx + 1);
+                        setTimeout(() => fold.classList.add('fold-unbounded'), 300);
+                    }, 200 + idx * stepMs));
+                });
+            }
+        }
+
+        function boot() {
+            initSnowCanvas();
+            document.getElementById('btn-replay-anim').addEventListener('click', () => {
+                playUiClick();
+                renderLetter(true);
+            });
+            document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+                soundEnabled = !soundEnabled;
+                e.currentTarget.textContent = soundEnabled ? '🔊 SON : ON' : '🔇 SON : OFF';
+                if (soundEnabled) playUiClick();
+            });
+            renderLetter(true);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
